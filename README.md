@@ -1,4 +1,4 @@
-# 🎥 Security Camera: Hệ thống phát hiện xâm nhập vùng cấm
+# Security Camera: Hệ thống phát hiện xâm nhập vùng cấm
 
 Security Camera là hệ thống giám sát nhiều camera cùng lúc, **tự động phát hiện người đi vào vùng cấm** và gửi cảnh báo kèm ảnh chụp theo thời gian thực.
 
@@ -279,7 +279,7 @@ pytest
 - Đóng gói Docker cho máy edge và máy trung tâm.
 
 **Tính năng**
-- Nhận diện khuôn mặt người quen (MTCNN + FaceNet) để không cảnh báo người trong danh sách. Phiên bản cũ có trong lịch sử git.
+- Nhận diện khuôn mặt người quen (MTCNN + FaceNet) để không cảnh báo người trong danh sách.
 - Gửi thông báo qua Telegram, Zalo hoặc webhook.
 - Ghi lại đoạn video ngắn quanh thời điểm xâm nhập.
 - Đăng nhập cho dashboard trước khi mở ra mạng LAN hoặc Internet.
