@@ -1,0 +1,34 @@
+# Cấu hình chung của hệ thống. Thông tin bí mật (mật khẩu email...) KHÔNG đặt ở đây mà đặt trong file .env
+
+server:
+  host: 127.0.0.1        # đổi thành 0.0.0.0 nếu muốn xem dashboard từ máy khác trong mạng LAN
+  port: 5000
+
+model:
+  weights: models/yolo11n.pt   # yolo11n/s/m/l/x: càng lớn càng chính xác nhưng càng chậm
+  device: auto                 # auto | cpu | mps (Mac M1/M2...) | cuda
+  imgsz: 640                   # kích thước ảnh đưa vào model
+  confidence: 0.4
+  iou: 0.5
+  classes: [person]            # chỉ phát hiện người
+
+tracker:
+  max_age: 30                  # số frame cho phép mất dấu trước khi xoá ID
+  n_init: 3                    # số frame liên tiếp để xác nhận một đối tượng mới
+
+intrusion:
+  min_dwell_seconds: 1.0       # phải ở trong vùng cấm ít nhất bấy nhiêu giây mới tính là xâm nhập
+  cooldown_seconds: 30         # cùng một người chỉ cảnh báo lại sau bấy nhiêu giây
+  forget_after_seconds: 5      # quên trạng thái của một ID sau khi mất dấu bấy nhiêu giây
+
+alerts:
+  email_min_interval_seconds: 60   # mỗi camera gửi tối đa 1 email trong khoảng này (sự kiện vẫn được ghi lại)
+
+storage:
+  events_dir: data/events      # nơi lưu ảnh chụp sự kiện và database
+  max_snapshots: 500           # giữ tối đa bấy nhiêu ảnh, ảnh cũ nhất sẽ bị xoá
+  settings_file: data/settings/alert.json
+
+stream:
+  max_output_fps: 30           # giới hạn fps gửi lên giao diện
+  jpeg_quality: 75

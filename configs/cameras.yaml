@@ -1,0 +1,23 @@
+# Danh sách camera. "source" có thể là:
+#   - URL MJPEG (http://...)       ví dụ camera giả lập hoặc camera IP hỗ trợ MJPEG
+#   - URL RTSP (rtsp://...)        camera IP thật
+#   - số nguyên (0, 1...)          webcam gắn trên máy
+#   - đường dẫn file video
+# Khối "simulator" chỉ dùng cho camera giả lập (scripts/simulate_cameras.py).
+
+cameras:
+  - id: home
+    name: Camera 1 - Nhà
+    source: http://127.0.0.1:3001/video_feed
+    zones_file: data/roi/home/zones.json
+    simulator:
+      video: data/videos/home.mp4
+      port: 3001
+
+  - id: church
+    name: Camera 2 - Nhà thờ
+    source: http://127.0.0.1:3002/video_feed
+    zones_file: data/roi/church/zones.json
+    simulator:
+      video: data/videos/church.mp4
+      port: 3002

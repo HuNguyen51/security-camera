@@ -1,0 +1,31 @@
+# Bí mật
+.env
+
+# Môi trường Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Model, video, dữ liệu sinh ra khi chạy
+models/*.pt
+models/*.onnx
+data/videos/*
+!data/videos/.gitkeep
+data/events/
+data/settings/alert.json
+*.log
+
+# Tài liệu lớn
+docs/reports/
+*.pdf
+*.mov
+
+# Frontend
+web/node_modules/
+
+# Hệ điều hành / IDE
+.DS_Store
+.idea/
+.vscode/
