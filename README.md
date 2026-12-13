@@ -44,7 +44,12 @@ python scripts/simulate_cameras.py   # cửa sổ terminal 1
 python main.py                       # cửa sổ terminal 2
 ```
 
-Lần đầu chạy, camera **home** chưa có vùng cấm: vào tab **Vùng cấm** để vẽ.
+Mỗi camera có 2 chế độ vùng cấm, chọn trên tab **Vùng cấm**:
+
+- **Toàn khung hình** (mặc định): bất kỳ ai xuất hiện trong camera đều bị cảnh báo.
+- **Vùng tự vẽ**: chỉ cảnh báo khi điểm chân của người nằm trong vùng đã vẽ. Nếu chưa vẽ vùng nào, hệ thống vẫn dùng toàn khung hình để camera không bao giờ bị bỏ trống.
+
+Các vùng đã vẽ vẫn được giữ lại khi chuyển sang toàn khung hình.
 
 ## Email cảnh báo
 
@@ -72,7 +77,7 @@ Thêm một mục vào `configs/cameras.yaml`. `source` có thể là URL MJPEG 
 
 - `configs/app.yaml`: model, thiết bị (`auto`/`cpu`/`mps`/`cuda`), ngưỡng, thời gian dwell/cooldown, lưu trữ
 - `configs/cameras.yaml`: danh sách camera
-- `data/roi/<camera>/zones.json`: vùng cấm (nên chỉnh qua giao diện)
+- `data/roi/<camera>/zones.json`: chế độ và các vùng cấm (nên chỉnh qua giao diện)
 - `data/settings/alert.json`: cài đặt cảnh báo (chỉnh qua giao diện)
 
 ## Kiến trúc

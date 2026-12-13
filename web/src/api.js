@@ -15,8 +15,8 @@ export const api = {
   system: () => request('/api/system'),
   events: (limit = 30) => request(`/api/events?limit=${limit}`),
   zones: (cameraId) => request(`/api/cameras/${cameraId}/zones`),
-  saveZones: (cameraId, zones) =>
-    request(`/api/cameras/${cameraId}/zones`, { method: 'PUT', body: JSON.stringify({ zones }) }),
+  saveZones: (cameraId, zones, mode) =>
+    request(`/api/cameras/${cameraId}/zones`, { method: 'PUT', body: JSON.stringify({ zones, mode }) }),
   alertSettings: () => request('/api/settings/alert'),
   saveAlertSettings: (data) => request('/api/settings/alert', { method: 'PUT', body: JSON.stringify(data) }),
   testEmail: () => request('/api/settings/alert/test', { method: 'POST' }),

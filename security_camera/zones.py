@@ -42,33 +42,78 @@ def parse_zones(data: dict) -> list[Zone]:
     return zones
 
 
+MODE_FULL_FRAME = "full_frame"  # cả khung hình là vùng cấm
+MODE_ZONES = "zones"            # chỉ các vùng tự vẽ là vùng cấm
+MODES = (MODE_FULL_FRAME, MODE_ZONES)
+
+
+def parse_mode(data: dict, zones: list[Zone]) -> str:
+    """Đọc chế độ vùng cấm. File cũ không có "mode": có vùng thì dùng vùng, chưa có thì toàn khung hình."""
+    mode = data.get("mode") if isinstance(data, dict) else None
+    if mode is None:
+        return MODE_ZONES if zones else MODE_FULL_FRAME
+    if mode not in MODES:
+        raise ValueError(f"Chế độ vùng cấm phải là một trong {MODES}")
+    return mode
+
+
 class ZoneStore:
-    """Giữ danh sách vùng cấm của một camera, an toàn khi nhiều luồng cùng đọc/ghi."""
+    """Vùng cấm của một camera, an toàn khi nhiều luồng cùng đọc/ghi.
+
+    Chế độ "full_frame": người ở bất kỳ đâu trong khung hình đều bị tính là xâm nhập.
+    Chế độ "zones": chỉ tính trong các vùng đã vẽ. Nếu chưa vẽ vùng nào, hệ thống vẫn dùng toàn khung hình
+    để camera không bao giờ bị bỏ trống mà không ai biết.
+    """
 
     def __init__(self, path: Path):
         self.path = Path(path)
         self._lock = threading.Lock()
-        self._zones: list[Zone] = self._load()
+        self._mode, self._zones = self._load()
 
-    def _load(self) -> list[Zone]:
+    def _load(self) -> tuple[str, list[Zone]]:
         if not self.path.exists():
-            return []
+            return MODE_FULL_FRAME, []
         with open(self.path, "r", encoding="utf-8") as f:
-            return parse_zones(json.load(f))
+            data = json.load(f)
+        zones = parse_zones(data)
+        return parse_mode(data, zones), zones
 
     @property
     def zones(self) -> list[Zone]:
         with self._lock:
             return list(self._zones)
 
-    def replace(self, zones: list[Zone]) -> None:
+    @property
+    def mode(self) -> str:
+        with self._lock:
+            return self._mode
+
+    @property
+    def full_frame(self) -> bool:
+        """True nếu đang thực sự dùng toàn khung hình làm vùng cấm."""
+        with self._lock:
+            return self._mode == MODE_FULL_FRAME or not self._zones
+
+    @property
+    def active_zones(self) -> list[Zone]:
+        """Các vùng đang có hiệu lực (rỗng khi dùng toàn khung hình)."""
+        return [] if self.full_frame else self.zones
+
+    def replace(self, zones: list[Zone], mode: str) -> None:
+        if mode not in MODES:
+            raise ValueError(f"Chế độ vùng cấm phải là một trong {MODES}")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"zones": [z.to_dict() for z in zones]}, f, ensure_ascii=False, indent=2)
+            json.dump({"mode": mode, "zones": [z.to_dict() for z in zones]}, f, ensure_ascii=False, indent=2)
         os.replace(tmp, self.path)  # ghi nguyên tử, không bao giờ để lại file hỏng
         with self._lock:
-            self._zones = list(zones)
+            self._mode, self._zones = mode, list(zones)
 
     def contains(self, point: tuple[float, float]) -> bool:
+        if self.full_frame:
+            return True  # điểm chân luôn nằm trong khung hình
         return any(zone.contains(point) for zone in self.zones)
+
+    def to_dict(self) -> dict:
+        return {"mode": self.mode, "full_frame": self.full_frame, "zones": [z.to_dict() for z in self.zones]}

@@ -83,7 +83,6 @@ class CameraPipeline:
         self._fps_in, self._fps_infer, self._fps_out = FpsMeter(), FpsMeter(), FpsMeter()
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
-        self._warned_no_zone = False
 
     # ---------- vòng đời ----------
     def start(self) -> None:
@@ -95,7 +94,8 @@ class CameraPipeline:
         ]
         for t in self._threads:
             t.start()
-        logger.info("Đã khởi động camera %s (%s)", self.cfg.id, self.cfg.source)
+        logger.info("Đã khởi động camera %s (%s), vùng cấm: %s", self.cfg.id, self.cfg.source,
+                    "toàn khung hình" if self.zones.full_frame else f"{len(self.zones.zones)} vùng tự vẽ")
 
     def stop(self) -> None:
         self._stop.set()
@@ -131,12 +131,6 @@ class CameraPipeline:
         tracks = self.tracker.update(detections, frame)
         now = time.time()
 
-        if not self.zones.zones and not self._warned_no_zone:
-            logger.warning("Camera %s chưa có vùng cấm nào: hãy vẽ vùng trên tab 'Vùng cấm' của giao diện",
-                           self.cfg.id)
-            self._warned_no_zone = True
-        elif self.zones.zones:
-            self._warned_no_zone = False
 
         res = self.monitor.update(tracks, now)
         for track in res.new_alerts:
@@ -171,11 +165,14 @@ class CameraPipeline:
             res = InferenceResult()
         alarm = bool(res.inside_ids)
 
-        zones = self.zones.zones
-        if zones:
+        color = (0, 0, 255) if alarm else (0, 200, 255)
+        if self.zones.full_frame:
+            # Toàn khung hình là vùng cấm: vẽ viền quanh khung hình
+            h, w = image.shape[:2]
+            cv2.rectangle(image, (1, 1), (w - 2, h - 2), color, 3)
+        else:
             overlay = image.copy()
-            color = (0, 0, 255) if alarm else (0, 200, 255)
-            for zone in zones:
+            for zone in self.zones.active_zones:
                 pts = np.asarray(zone.points, dtype=np.int32)
                 cv2.fillPoly(overlay, [pts], color)
                 cv2.polylines(image, [pts], True, color, 2)
@@ -216,6 +213,8 @@ class CameraPipeline:
             "error": self.last_error,
             "frame_size": self.frame_size,
             "zones": len(self.zones.zones),
+            "zone_mode": self.zones.mode,
+            "full_frame": self.zones.full_frame,
             "fps_input": self._fps_in.read(now),
             "fps_inference": self._fps_infer.read(now),
             "fps_output": self._fps_out.read(now),

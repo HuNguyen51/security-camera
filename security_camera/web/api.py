@@ -8,7 +8,7 @@ from pathlib import Path
 
 from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory
 
-from ..zones import parse_zones
+from ..zones import parse_mode, parse_zones
 
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
@@ -62,17 +62,18 @@ def create_app(system) -> Flask:
     @app.get("/api/cameras/<camera_id>/zones")
     def get_zones(camera_id):
         pipeline = get_pipeline(camera_id)
-        return jsonify({"zones": [z.to_dict() for z in pipeline.zones.zones], "frame_size": pipeline.frame_size})
+        return jsonify({**pipeline.zones.to_dict(), "frame_size": pipeline.frame_size})
 
     @app.put("/api/cameras/<camera_id>/zones")
     def put_zones(camera_id):
         pipeline = get_pipeline(camera_id)
+        data = request.get_json(force=True, silent=True)
         try:
-            zones = parse_zones(request.get_json(force=True, silent=True))
+            zones = parse_zones(data)
+            pipeline.zones.replace(zones, parse_mode(data, zones))
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
-        pipeline.zones.replace(zones)
-        return jsonify({"zones": [z.to_dict() for z in zones]})
+        return jsonify({**pipeline.zones.to_dict(), "frame_size": pipeline.frame_size})
 
     # ---------- sự kiện ----------
     @app.get("/api/events")

@@ -37,7 +37,7 @@ export default function CameraCard({ camera }) {
             <span>{playing ? camera.error || 'Chưa có tín hiệu' : 'Đã tạm dừng'}</span>
           </div>
         )}
-        {camera.zones === 0 && <div className="camera-warning">Chưa vẽ vùng cấm</div>}
+        {camera.full_frame && <div className="camera-warning">Vùng cấm: toàn khung hình</div>}
       </div>
 
       <div className="camera-foot">

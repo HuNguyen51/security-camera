@@ -134,6 +134,16 @@ input, select {
 .zone-canvas { position: relative; background: #000; border-radius: 8px; overflow: hidden; margin-top: 10px; }
 .zone-canvas img { width: 100%; display: block; user-select: none; }
 .zone-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.zone-canvas svg.readonly { cursor: default; }
+.zone-full { fill: rgba(239, 68, 68, 0.12); stroke: #ef4444; stroke-width: 6; vector-effect: non-scaling-stroke; }
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 10px; }
+.mode-option {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px; text-align: left; border-radius: 10px;
+  border: 2px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer;
+}
+.mode-option div { display: flex; flex-direction: column; gap: 3px; }
+.mode-option span { color: var(--muted); font-size: 0.8rem; }
+.mode-option.active { border-color: var(--primary); background: rgba(59, 130, 246, 0.12); }
 .zone-poly { fill: rgba(239, 68, 68, 0.25); stroke: #ef4444; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .zone-draft { fill: rgba(59, 130, 246, 0.2); stroke: #3b82f6; stroke-width: 2; stroke-dasharray: 6 4;
   vector-effect: non-scaling-stroke; }

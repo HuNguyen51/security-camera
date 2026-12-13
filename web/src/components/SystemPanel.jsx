@@ -53,7 +53,7 @@ export default function SystemPanel({ cameras, system }) {
                 <td>{c.fps_input}</td>
                 <td>{c.fps_inference}</td>
                 <td>{c.fps_output}</td>
-                <td>{c.zones}</td>
+                <td>{c.full_frame ? 'Toàn khung hình' : `${c.zones} vùng`}</td>
               </tr>
             ))}
           </tbody>
