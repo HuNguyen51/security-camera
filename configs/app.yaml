@@ -12,8 +12,13 @@ model:
   iou: 0.5
   classes: [person]            # chỉ phát hiện người
 
+inference:
+  workers: 1                   # số luồng nhận dạng dùng chung cho TẤT CẢ camera (mỗi luồng 1 model). 1 hoặc 2 là đủ
+  fps_per_camera: 5            # nhận dạng 5 lần/giây cho mỗi camera (video hiển thị vẫn theo fps gốc)
+  max_batch: 8                 # số frame tối đa gom vào một lần gọi model
+
 tracker:
-  max_age: 30                  # số frame cho phép mất dấu trước khi xoá ID
+  max_age: 15                  # số lần nhận dạng cho phép mất dấu trước khi xoá ID (15 lần ở 5 fps = 3 giây)
   n_init: 3                    # số frame liên tiếp để xác nhận một đối tượng mới
 
 intrusion:
@@ -23,6 +28,15 @@ intrusion:
 
 alerts:
   email_min_interval_seconds: 60   # mỗi camera gửi tối đa 1 email trong khoảng này (sự kiện vẫn được ghi lại)
+
+mqtt:
+  enabled: false               # true: gửi sự kiện + ảnh chụp về máy trung tâm qua MQTT
+  host: 127.0.0.1              # địa chỉ MQTT broker ở trung tâm (tài khoản đặt trong .env)
+  port: 1883
+  site_id: khu-vuc-1           # tên máy edge này, dùng để phân biệt khi có nhiều khu vực
+  topic_prefix: security       # sự kiện gửi lên topic security/<site_id>/<camera_id>/event
+  include_snapshot: true       # gửi kèm ảnh chụp (JPEG, base64)
+  qos: 1
 
 storage:
   events_dir: data/events      # nơi lưu ảnh chụp sự kiện và database

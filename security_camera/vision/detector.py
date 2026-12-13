@@ -51,16 +51,26 @@ class YoloDetector:
         wanted = {c.lower() for c in cfg.classes}
         self.class_ids = [i for i, n in self.names.items() if n.lower() in wanted] or None
 
-    def detect(self, frame: np.ndarray) -> list[Detection]:
-        result = self.model.predict(
-            frame,
+    def detect_batch(self, frames: list[np.ndarray]) -> list[list[Detection]]:
+        """Nhận dạng nhiều frame (có thể từ nhiều camera) trong MỘT lần gọi model."""
+        if not frames:
+            return []
+        results = self.model.predict(
+            frames,
             imgsz=self.cfg.imgsz,
             conf=self.cfg.confidence,
             iou=self.cfg.iou,
             classes=self.class_ids,
             device=self.device,
             verbose=False,
-        )[0]
+        )
+        return [self._to_detections(r) for r in results]
+
+    def detect(self, frame: np.ndarray) -> list[Detection]:
+        return self.detect_batch([frame])[0]
+
+    @staticmethod
+    def _to_detections(result) -> list[Detection]:
         if result.boxes is None or len(result.boxes) == 0:
             return []
         xyxy = result.boxes.xyxy.cpu().numpy().astype(int)

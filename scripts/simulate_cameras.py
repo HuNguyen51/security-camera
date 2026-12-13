@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import argparse
 import logging
 import sys
 import threading
@@ -28,9 +29,10 @@ logger = logging.getLogger("simulator")
 
 
 class VideoCamera:
-    def __init__(self, cam_id: str, video: Path):
+    def __init__(self, cam_id: str, video: Path, start_seconds: float = 0.0):
         self.cam_id = cam_id
         self.video = video
+        self.start_seconds = start_seconds
         self.frames: Latest[bytes] = Latest()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._play, name=f"sim-{cam_id}", daemon=True)
@@ -46,6 +48,8 @@ class VideoCamera:
     def _play(self) -> None:
         cap = cv2.VideoCapture(str(self.video))
         fps = cap.get(cv2.CAP_PROP_FPS) or 25
+        if self.start_seconds:
+            cap.set(cv2.CAP_PROP_POS_MSEC, self.start_seconds * 1000)
         interval = 1.0 / min(max(fps, 1), 60)
         logger.info("Camera %s: phát %s ở %.0f fps", self.cam_id, self.video.name, fps)
         next_time = time.monotonic()
@@ -87,12 +91,16 @@ def make_app(camera: VideoCamera) -> Flask:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Camera giả lập từ file video")
+    parser.add_argument("--cameras", default="configs/cameras.yaml", help="file danh sách camera")
+    args = parser.parse_args()
+
     servers, cameras = [], []
-    for cam in load_cameras():
+    for cam in load_cameras(args.cameras):
         sim = cam.simulator
         if not sim:
             continue
-        camera = VideoCamera(cam.id, Path(sim["video"]))
+        camera = VideoCamera(cam.id, Path(sim["video"]), float(sim.get("start_seconds", 0)))
         camera.start()
         server = make_server("127.0.0.1", int(sim["port"]), make_app(camera), threaded=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()

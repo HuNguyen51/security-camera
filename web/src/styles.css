@@ -162,7 +162,7 @@ input, select {
 .field { display: flex; flex-direction: column; gap: 6px; }
 
 /* ---------- hệ thống ---------- */
-.system { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+.system { display: grid; grid-template-columns: 420px 1fr; gap: 18px; align-items: start; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 12px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-weight: 600; }

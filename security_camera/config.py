@@ -36,6 +36,26 @@ class ModelConfig:
 
 
 @dataclass
+class InferenceConfig:
+    workers: int = 1             # số luồng nhận dạng dùng chung, mỗi luồng 1 model
+    fps_per_camera: float = 5.0  # số lần nhận dạng mỗi giây cho mỗi camera
+    max_batch: int = 8           # số frame tối đa trong một lần gọi model
+
+
+@dataclass
+class MqttConfig:
+    enabled: bool = False
+    host: str = "127.0.0.1"
+    port: int = 1883
+    site_id: str = "site-1"          # tên máy edge / khu vực
+    topic_prefix: str = "security"
+    include_snapshot: bool = True
+    qos: int = 1
+    username: str = ""
+    password: str = ""
+
+
+@dataclass
 class TrackerConfig:
     max_age: int = 30
     n_init: int = 3
@@ -87,11 +107,13 @@ class AppConfig:
     host: str
     port: int
     model: ModelConfig
+    inference: InferenceConfig
     tracker: TrackerConfig
     intrusion: IntrusionConfig
     storage: StorageConfig
     stream: StreamConfig
     email: EmailConfig
+    mqtt: MqttConfig
     cameras: list[CameraConfig]
 
 
@@ -147,6 +169,7 @@ def load_config(
             iou=float(model.get("iou", 0.5)),
             classes=list(model.get("classes", ["person"])),
         ),
+        inference=InferenceConfig(**raw.get("inference", {})),
         tracker=TrackerConfig(**raw.get("tracker", {})),
         intrusion=IntrusionConfig(**raw.get("intrusion", {})),
         storage=StorageConfig(
@@ -164,6 +187,11 @@ def load_config(
             sender=os.getenv("EMAIL_FROM", smtp_user),
             default_recipient=os.getenv("ALERT_EMAIL_TO", ""),
             min_interval_seconds=float(alerts.get("email_min_interval_seconds", 60)),
+        ),
+        mqtt=MqttConfig(
+            **raw.get("mqtt", {}),
+            username=os.getenv("MQTT_USERNAME", ""),
+            password=os.getenv("MQTT_PASSWORD", ""),
         ),
         cameras=load_cameras(cameras_path),
     )

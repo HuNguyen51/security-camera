@@ -1,0 +1,28 @@
+# Cấu hình demo 4 camera (chạy: python main.py --simulate --cameras configs/cameras.demo.yaml)
+# Chỉ có 2 video mẫu nên camera 3, 4 phát lại cùng video nhưng bắt đầu ở thời điểm khác (start_seconds).
+# Vùng cấm của camera 3, 4 lưu riêng, mặc định là toàn khung hình.
+
+cameras:
+  - id: home
+    name: Camera 1 - Nhà
+    source: http://127.0.0.1:3001/video_feed
+    zones_file: data/roi/home/zones.json
+    simulator: {video: data/videos/home.mp4, port: 3001}
+
+  - id: church
+    name: Camera 2 - Nhà thờ
+    source: http://127.0.0.1:3002/video_feed
+    zones_file: data/roi/church/zones.json
+    simulator: {video: data/videos/church.mp4, port: 3002}
+
+  - id: hallway
+    name: Camera 3 - Hành lang (demo)
+    source: http://127.0.0.1:3003/video_feed
+    zones_file: data/roi/hallway/zones.json
+    simulator: {video: data/videos/home.mp4, port: 3003, start_seconds: 80}
+
+  - id: altar
+    name: Camera 4 - Gian chính (demo)
+    source: http://127.0.0.1:3004/video_feed
+    zones_file: data/roi/altar/zones.json
+    simulator: {video: data/videos/church.mp4, port: 3004, start_seconds: 160}

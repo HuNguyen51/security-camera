@@ -69,9 +69,19 @@ ALERT_EMAIL_TO=...           # email nhận mặc định, có thể đổi trê
 
 Mỗi sự kiện xâm nhập có một trạng thái thông báo: đã gửi, đã gửi (giả lập), gửi lỗi, thông báo đang tắt, ngoài khung giờ, hoặc bỏ qua vì camera vừa gửi email trong vòng 1 phút (chống spam).
 
+## Gửi sự kiện về trung tâm qua MQTT
+
+Máy edge (máy chạy `main.py` ở mỗi khu vực) chỉ gửi **sự kiện xâm nhập + ảnh chụp** về trung tâm, không gửi video.
+
+1. Ở máy trung tâm, cài MQTT broker Mosquitto: `brew install mosquitto && brew services start mosquitto` (Mac) hoặc `docker run -p 1883:1883 eclipse-mosquitto` (cần file cấu hình cho phép kết nối từ máy khác, xem tài liệu Mosquitto).
+2. Ở máy trung tâm, chạy chương trình nhận: `python scripts/central_receiver.py --host <địa chỉ broker> --out central_data`. Ảnh được lưu vào `central_data/<site_id>/<camera_id>/`, mọi sự kiện ghi vào `central_data/events.jsonl`.
+3. Ở máy edge, trong `configs/app.yaml` đặt `mqtt.enabled: true`, `mqtt.host` là địa chỉ broker và `mqtt.site_id` là tên khu vực. Nếu broker có mật khẩu, đặt `MQTT_USERNAME` và `MQTT_PASSWORD` trong `.env`.
+
+Topic: `security/<site_id>/<camera_id>/event` (JSON, ảnh JPEG mã hoá base64 trong trường `snapshot_jpeg_b64`) và `security/<site_id>/status` (`online`/`offline`). Mất kết nối broker thì máy edge vẫn chạy bình thường và tự kết nối lại.
+
 ## Thêm camera thật
 
-Thêm một mục vào `configs/cameras.yaml`. `source` có thể là URL MJPEG (`http://...`), RTSP (`rtsp://...`), số webcam (`0`) hoặc đường dẫn file video. Bỏ khối `simulator` với camera thật.
+Số camera tuỳ ý: thêm một mục vào `configs/cameras.yaml`. File `configs/cameras.demo.yaml` là ví dụ 4 camera (`python main.py --simulate --cameras configs/cameras.demo.yaml`). `source` có thể là URL MJPEG (`http://...`), RTSP (`rtsp://...`), số webcam (`0`) hoặc đường dẫn file video. Bỏ khối `simulator` với camera thật.
 
 ## Cấu hình
 
@@ -82,18 +92,22 @@ Thêm một mục vào `configs/cameras.yaml`. `source` có thể là URL MJPEG 
 
 ## Kiến trúc
 
-```
-camera ──► reader ──► [frame mới nhất] ──► infer (YOLO + DeepSORT + vùng cấm) ──► [kết quả mới nhất]
-                              │                         │
-                              └────► render (vẽ kết quả lên mọi frame, nén JPEG) ──► dashboard (MJPEG)
-                                                        └──► AlertService (luồng nền): ảnh, SQLite, email
-```
+![Sơ đồ hệ thống](docs/so_do_he_thong.png)
 
-- Mỗi camera có **model và tracker riêng**, chạy ở luồng riêng: camera này chậm hay mất kết nối không ảnh hưởng camera kia.
-- Giữa các bước chỉ giữ **frame mới nhất** (không có hàng đợi tồn đọng), nên độ trễ không tăng dần khi máy yếu.
-- Video hiển thị theo tốc độ camera; nhận dạng chạy nhanh nhất có thể và kết quả mới nhất được vẽ lên từng frame, nên hình vẫn mượt.
-- Gửi email ở luồng nền, không bao giờ làm khựng video.
-- Mất tín hiệu camera thì tự kết nối lại sau 3 giây.
+- **Mỗi camera chỉ có 2 luồng nhẹ:** luồng đọc (giải mã JPEG) và luồng hiển thị (vẽ kết quả, nén JPEG). Giữa các bước chỉ giữ **frame mới nhất**, không có hàng đợi tồn đọng, nên độ trễ không tăng dần.
+- **Việc nặng (YOLO) do 1 hoặc 2 luồng nhận dạng dùng chung cho TẤT CẢ camera** (`inference.workers`, mỗi luồng một model). Mỗi luồng gom frame mới nhất của các camera nó phụ trách thành một lô và gọi model **một lần cho cả lô**. Thêm camera chỉ làm lô lớn hơn, không tạo thêm model.
+- **Nhận dạng 5 lần/giây mỗi camera** (`inference.fps_per_camera`), đủ cho phát hiện xâm nhập. Video trên giao diện vẫn mượt theo fps gốc vì kết quả mới nhất được vẽ lên mọi frame.
+- DeepSORT chạy riêng cho từng camera (nhẹ), mỗi camera luôn do đúng một luồng nhận dạng phụ trách.
+- Gửi email và MQTT ở luồng nền, không bao giờ làm khựng video. Mất tín hiệu camera thì tự kết nối lại sau 3 giây.
+
+Đo thử trên máy ảo 4 nhân CPU, không GPU, 4 camera giả lập 848×480, YOLO11n 640px:
+
+| `workers` | Thời gian 1 lô | Nhận dạng thực tế mỗi camera |
+|---|---|---|
+| 1 (lô 4 frame) | ~280 ms | ~3.4 lần/giây |
+| 2 (mỗi luồng lô 2 frame) | ~105 ms | ~5 lần/giây (đạt mục tiêu) |
+
+Nếu FPS nhận dạng trên tab **Hệ thống** thấp hơn `fps_per_camera`, tăng `workers` lên 2 hoặc dùng `device: mps` (Mac Apple Silicon) / `cuda` (GPU NVIDIA).
 
 ```
 ├── main.py                     # điểm chạy chính
@@ -101,15 +115,17 @@ camera ──► reader ──► [frame mới nhất] ──► infer (YOLO + D
 ├── security_camera/
 │   ├── config.py               # đọc YAML + .env
 │   ├── app.py                  # lắp ráp hệ thống
-│   ├── pipeline.py             # pipeline của một camera (3 luồng)
+│   ├── pipeline.py             # phần nhẹ của một camera: đọc, vẽ, tracker, vùng cấm
+│   ├── inference.py            # luồng nhận dạng dùng chung (batch nhiều camera)
 │   ├── intrusion.py            # logic xâm nhập: điểm chân, dwell, cooldown
 │   ├── zones.py                # vùng cấm
 │   ├── schedule.py             # khung giờ
 │   ├── vision/                 # detector (YOLO), tracker (DeepSORT)
 │   ├── stream/                 # đọc camera, ô nhớ frame mới nhất
-│   ├── alerts/                 # cài đặt, lịch sử SQLite, email, event bus
+│   ├── alerts/                 # cài đặt, lịch sử SQLite, email, MQTT, event bus
 │   └── web/api.py              # REST API, MJPEG, Server-Sent Events
 ├── scripts/simulate_cameras.py # camera giả lập
+├── scripts/central_receiver.py # chương trình ở máy trung tâm nhận sự kiện MQTT
 ├── web/                        # giao diện React (Vite)
 ├── tests/                      # pytest
 └── data/                       # video, vùng cấm, sự kiện (dữ liệu chạy)

@@ -21,8 +21,16 @@ export default function SystemPanel({ cameras, system }) {
             <dd>{system.min_dwell_seconds}s</dd>
             <dt>Thời gian chờ giữa 2 cảnh báo cùng người</dt>
             <dd>{system.cooldown_seconds}s</dd>
+            <dt>Tần suất nhận dạng</dt>
+            <dd>{system.inference_fps_per_camera} lần/giây mỗi camera</dd>
             <dt>Email</dt>
             <dd>{system.email_mode === 'real' ? 'Gửi thật' : 'Giả lập'}</dd>
+            <dt>MQTT về trung tâm</dt>
+            <dd>
+              {!system.mqtt.enabled
+                ? 'Tắt'
+                : `${system.mqtt.connected ? 'Đã kết nối' : 'Mất kết nối'} ${system.mqtt.broker} · site ${system.mqtt.site_id} · đã gửi ${system.mqtt.sent}`}
+            </dd>
           </dl>
         )}
         <p className="muted small">
@@ -31,7 +39,35 @@ export default function SystemPanel({ cameras, system }) {
       </div>
 
       <div className="panel">
-        <h2>Hiệu năng từng camera</h2>
+        <h2>Luồng nhận dạng dùng chung</h2>
+        {system && (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Luồng</th>
+                <th>Camera phụ trách</th>
+                <th>Số frame lô gần nhất</th>
+                <th>Thời gian chạy model</th>
+              </tr>
+            </thead>
+            <tbody>
+              {system.inference_workers.map((w) => (
+                <tr key={w.name}>
+                  <td>{w.name}</td>
+                  <td>{w.cameras.join(', ')}</td>
+                  <td>{w.batch_size}</td>
+                  <td>{w.batch_ms} ms</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="muted small">
+          Tất cả camera dùng chung các luồng này (mỗi luồng một model YOLO). Frame của nhiều camera được gom thành một
+          lô và nhận dạng trong một lần gọi model. Đổi số luồng và tần suất trong <code>configs/app.yaml</code>.
+        </p>
+
+        <h2 style={{ marginTop: 20 }}>Hiệu năng từng camera</h2>
         <table className="table">
           <thead>
             <tr>

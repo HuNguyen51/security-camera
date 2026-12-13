@@ -1,13 +1,13 @@
-"""Pipeline xử lý của một camera.
+"""Phần xử lý riêng của một camera (nhẹ, không chạy model AI).
 
-Mỗi camera chạy 3 luồng độc lập, nối với nhau bằng ô nhớ "khung hình mới nhất" (không có hàng đợi tồn đọng):
+Mỗi camera có 2 luồng nhẹ, nối với nhau bằng ô nhớ "khung hình mới nhất" (không có hàng đợi tồn đọng):
 
-    reader  -> raw frame (tốc độ camera)
-    infer   -> phát hiện + theo dõi + kiểm tra vùng cấm (nhanh nhất mà máy cho phép)
-    render  -> vẽ kết quả mới nhất lên MỌI frame gốc rồi nén JPEG để gửi lên giao diện
+    reader  -> raw frame (tốc độ camera, ví dụ 30 fps)
+    render  -> vẽ kết quả nhận dạng mới nhất lên MỌI frame gốc rồi nén JPEG để gửi lên giao diện (MJPEG)
 
-Nhờ tách render khỏi infer, video trên giao diện vẫn mượt theo tốc độ camera kể cả khi model chạy chậm hơn.
-Hai camera hoàn toàn độc lập: camera này chậm hay mất kết nối không ảnh hưởng camera kia.
+Việc nặng (YOLO) KHÔNG nằm ở đây mà ở security_camera/inference.py: một vài luồng nhận dạng dùng chung
+lấy frame mới nhất của nhiều camera, chạy YOLO theo lô (batch) ở tần suất thấp (mặc định 5 fps/camera)
+rồi gọi `process()` của từng camera để theo dõi (DeepSORT), kiểm tra vùng cấm và báo động.
 """
 from __future__ import annotations
 
@@ -58,11 +58,10 @@ class InferenceResult:
 
 
 class CameraPipeline:
-    def __init__(self, cfg: CameraConfig, detector, tracker, alert_service: AlertService,
+    def __init__(self, cfg: CameraConfig, tracker, alert_service: AlertService,
                  intrusion_cfg: IntrusionConfig, stream_cfg: StreamConfig):
         self.cfg = cfg
-        self.detector = detector
-        self.tracker = tracker
+        self.tracker = tracker  # mỗi camera một tracker riêng (nhẹ), chỉ được gọi từ đúng 1 luồng nhận dạng
         self.alerts = alert_service
         self.stream_cfg = stream_cfg
         self.zones = ZoneStore(cfg.zones_file)
@@ -89,7 +88,6 @@ class CameraPipeline:
         reader = FrameReader(self.cfg.id, self.cfg.source, self._on_frame, self._on_status, self._stop)
         self._threads = [
             reader,
-            threading.Thread(target=self._infer_loop, name=f"infer-{self.cfg.id}", daemon=True),
             threading.Thread(target=self._render_loop, name=f"render-{self.cfg.id}", daemon=True),
         ]
         for t in self._threads:
@@ -112,34 +110,18 @@ class CameraPipeline:
     def _on_status(self, status: str, error: str | None) -> None:
         self.status, self.last_error = status, error
 
-    # ---------- luồng 2: nhận dạng ----------
-    def _infer_loop(self) -> None:
-        version = 0
-        while not self._stop.is_set():
-            version, item = self.raw.wait_newer(version, timeout=0.5)
-            if item is None or self._stop.is_set():
-                continue
-            frame, _ = item
-            try:
-                self._infer(frame)
-            except Exception:
-                logger.exception("Lỗi xử lý frame ở camera %s", self.cfg.id)
-                time.sleep(0.5)
-
-    def _infer(self, frame: np.ndarray) -> None:
-        detections = self.detector.detect(frame)
+    # ---------- gọi từ luồng nhận dạng dùng chung ----------
+    def process(self, frame: np.ndarray, detections) -> None:
+        """Theo dõi + kiểm tra vùng cấm + báo động cho một frame đã được YOLO xử lý."""
         tracks = self.tracker.update(detections, frame)
         now = time.time()
-
-
         res = self.monitor.update(tracks, now)
         for track in res.new_alerts:
             self.alerts.report(self.cfg.id, self.cfg.name, track.track_id, track.confidence, frame, track.ltrb)
-
         self.result.put(InferenceResult(tracks, res.inside_ids, now))
         self._fps_infer.tick(now)
 
-    # ---------- luồng 3: vẽ + nén ----------
+    # ---------- luồng 2: vẽ + nén ----------
     def _render_loop(self) -> None:
         version = 0
         min_interval = 1.0 / max(1.0, self.stream_cfg.max_output_fps)

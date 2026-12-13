@@ -1,0 +1,141 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#0f1419;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+svg text{fill:#e6e9ee;font-size:15px}
+.t{font-weight:700;font-size:16px}.s{fill:#9aa4b2;font-size:13px}.h{font-size:22px;font-weight:700;fill:#38bdf8}
+.zone{fill:none;stroke:#3a4656;stroke-dasharray:8 6;stroke-width:2;rx:16}
+.zl{fill:#8b95a5;font-size:14px;font-weight:700;letter-spacing:1px}
+.b{rx:10;stroke-width:2}
+.cam{fill:#1e293b;stroke:#64748b}.light{fill:#14261c;stroke:#22c55e}.heavy{fill:#2a1d12;stroke:#f59e0b}
+.alert{fill:#2a1416;stroke:#ef4444}.out{fill:#122130;stroke:#38bdf8}.central{fill:#1f1630;stroke:#a78bfa}
+.a{stroke:#cbd5e1;stroke-width:2.2;fill:none;marker-end:url(#m)}
+.a2{stroke:#22c55e;stroke-width:2.2;fill:none;marker-end:url(#mg)}
+.a3{stroke:#f59e0b;stroke-width:2.2;fill:none;marker-end:url(#mo)}
+.a4{stroke:#ef4444;stroke-width:2.2;fill:none;marker-end:url(#mr)}
+.a5{stroke:#a78bfa;stroke-width:2.2;fill:none;marker-end:url(#mp);stroke-dasharray:7 5}
+.lab{fill:#cbd5e1;font-size:12.5px}
+</style></head><body>
+<svg width="1700" height="1010" viewBox="0 0 1700 1010" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="m" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#cbd5e1"/></marker>
+<marker id="mg" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#22c55e"/></marker>
+<marker id="mo" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#f59e0b"/></marker>
+<marker id="mr" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#ef4444"/></marker>
+<marker id="mp" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#a78bfa"/></marker>
+</defs>
+<text x="30" y="42" class="h">Luồng dữ liệu hình ảnh: từ camera đến cảnh báo và trung tâm</text>
+<text x="30" y="66" class="s">Mỗi camera có 2 luồng nhẹ (xanh lá). Việc nặng (YOLO) do 1–2 luồng dùng chung cho mọi camera (cam). Không lưu video, chỉ lưu ảnh chụp lúc xâm nhập.</text>
+
+<!-- vùng -->
+<rect x="20" y="90" width="190" height="560" class="zone"/><text x="40" y="115" class="zl">CAMERA</text>
+<rect x="225" y="90" width="1100" height="900" class="zone"/><text x="245" y="115" class="zl">MÁY EDGE (khu vực) · python main.py</text>
+<rect x="1340" y="90" width="345" height="900" class="zone"/><text x="1360" y="115" class="zl">ĐẦU RA</text>
+
+<!-- cameras -->
+<g><rect x="40" y="140" width="150" height="70" class="b cam"/><text x="56" y="170" class="t">Camera 1</text><text x="56" y="192" class="s">MJPEG/RTSP 30 fps</text></g>
+<g><rect x="40" y="230" width="150" height="70" class="b cam"/><text x="56" y="260" class="t">Camera 2</text><text x="56" y="282" class="s">MJPEG/RTSP 30 fps</text></g>
+<g><rect x="40" y="320" width="150" height="70" class="b cam"/><text x="56" y="350" class="t">Camera ...N</text><text x="56" y="372" class="s">thêm trong cameras.yaml</text></g>
+<text x="40" y="420" class="s">Demo: camera giả lập</text><text x="40" y="438" class="s">phát file .mp4 thành MJPEG</text><text x="40" y="456" class="s">(scripts/simulate_cameras.py)</text>
+
+<!-- reader -->
+<rect x="245" y="140" width="230" height="250" class="b light"/>
+<text x="262" y="168" class="t">① Luồng đọc (mỗi camera 1)</text>
+<text x="262" y="194" class="s">Nhận byte → giải mã JPEG</text>
+<text x="262" y="214" class="s">→ ảnh numpy 848×480</text>
+<text x="262" y="240" class="s">Mất tín hiệu: tự kết nối lại</text>
+<text x="262" y="260" class="s">sau 3 giây</text>
+<rect x="262" y="290" width="196" height="80" rx="8" fill="#0f1a14" stroke="#22c55e" stroke-dasharray="4 3"/>
+<text x="276" y="316" class="t" style="font-size:14px">Ô "frame mới nhất"</text>
+<text x="276" y="338" class="s">ghi đè liên tục, không</text>
+<text x="276" y="356" class="s">hàng đợi → không trễ dần</text>
+<path d="M190 175 H245" class="a"/><path d="M190 265 H245" class="a"/><path d="M190 355 H245" class="a"/>
+
+<!-- inference -->
+<rect x="530" y="140" width="330" height="250" class="b heavy"/>
+<text x="547" y="168" class="t">② Luồng nhận dạng dùng chung</text>
+<text x="547" y="190" class="s">1 hoặc 2 luồng cho TẤT CẢ camera (workers)</text>
+<text x="547" y="216" class="lab">• 5 lần/giây mỗi camera, lấy frame mới nhất</text>
+<text x="547" y="238" class="lab">• Gom frame nhiều camera thành 1 lô (batch)</text>
+<text x="547" y="260" class="lab">• YOLO11n: 1 lần gọi model cho cả lô</text>
+<text x="547" y="282" class="lab">→ hộp người [x, y, w, h, độ tin cậy]</text>
+<text x="547" y="312" class="lab">• Mỗi camera: DeepSORT gán ID cho từng người</text>
+<text x="547" y="334" class="lab">• Lấy điểm chân → có nằm trong vùng cấm?</text>
+<text x="547" y="356" class="lab">  (toàn khung hình hoặc vùng tự vẽ)</text>
+<text x="547" y="378" class="lab">• Ở trong vùng ≥ 1s, mỗi ID chờ 30s mới báo lại</text>
+<path d="M475 250 H530" class="a3"/><text x="478" y="240" class="lab">5 fps</text>
+
+<!-- kết quả mới nhất -->
+<rect x="910" y="160" width="200" height="90" class="b light"/>
+<text x="926" y="188" class="t" style="font-size:14px">Ô "kết quả mới nhất"</text>
+<text x="926" y="210" class="s">ID, hộp, ai đang ở</text>
+<text x="926" y="228" class="s">trong vùng cấm</text>
+<path d="M860 205 H910" class="a3"/>
+
+<!-- render -->
+<rect x="245" y="440" width="560" height="120" class="b light"/>
+<text x="262" y="468" class="t">③ Luồng hiển thị (mỗi camera 1) · 20–30 fps</text>
+<text x="262" y="494" class="lab">Lấy MỌI frame gốc + vẽ kết quả mới nhất (hộp, ID, vùng cấm, thanh "CẢNH BÁO")</text>
+<text x="262" y="516" class="lab">→ nén JPEG → luồng MJPEG /api/cameras/&lt;id&gt;/stream</text>
+<text x="262" y="540" class="s">Nhờ tách khỏi bước ②, video vẫn mượt dù model chỉ chạy 5 fps</text>
+<path d="M360 370 V440" class="a2"/><text x="368" y="410" class="lab">30 fps</text>
+<path d="M1010 250 V500 H805" class="a2"/><text x="880" y="490" class="lab">hộp để vẽ</text>
+
+<!-- alert -->
+<rect x="330" y="610" width="975" height="170" class="b alert"/>
+<text x="347" y="638" class="t">④ Xử lý sự kiện xâm nhập (luồng nền, không làm khựng video)</text>
+<rect x="345" y="655" width="220" height="105" rx="8" fill="#1d0f11" stroke="#ef4444"/>
+<text x="359" y="680" class="t" style="font-size:14px">Lưu ảnh chụp</text>
+<text x="359" y="702" class="s">frame lúc xâm nhập + khung đỏ</text>
+<text x="359" y="722" class="s">data/events/snapshots/*.jpg</text>
+<text x="359" y="742" class="s">giữ tối đa 500 ảnh</text>
+<rect x="580" y="655" width="220" height="105" rx="8" fill="#1d0f11" stroke="#ef4444"/>
+<text x="594" y="680" class="t" style="font-size:14px">Ghi lịch sử</text>
+<text x="594" y="702" class="s">SQLite data/events/events.db</text>
+<text x="594" y="722" class="s">thời gian, camera, ID,</text>
+<text x="594" y="742" class="s">độ tin cậy, trạng thái gửi</text>
+<rect x="815" y="655" width="240" height="105" rx="8" fill="#1d0f11" stroke="#ef4444"/>
+<text x="829" y="680" class="t" style="font-size:14px">Quyết định gửi email</text>
+<text x="829" y="702" class="s">bật/tắt, khung giờ,</text>
+<text x="829" y="722" class="s">tối đa 1 email/phút/camera</text>
+<text x="829" y="742" class="s">EMAIL_SEND_REAL trong .env</text>
+<rect x="1070" y="655" width="225" height="105" rx="8" fill="#1d0f11" stroke="#a78bfa"/>
+<text x="1084" y="680" class="t" style="font-size:14px">Đóng gói MQTT</text>
+<text x="1084" y="702" class="s">JSON sự kiện + ảnh JPEG</text>
+<text x="1084" y="722" class="s">(base64), topic:</text>
+<text x="1084" y="742" class="s">security/&lt;site&gt;/&lt;cam&gt;/event</text>
+<path d="M840 390 V610" class="a4"/><text x="848" y="585" class="lab">có xâm nhập</text>
+
+<!-- web server -->
+<rect x="245" y="820" width="1060" height="150" class="b out" style="fill:#101b27"/>
+<text x="262" y="848" class="t">⑤ Server web (Flask) · http://127.0.0.1:5000</text>
+<text x="262" y="874" class="lab">• MJPEG từng camera  • Server-Sent Events: sự kiện mới + thông số mỗi giây</text>
+<text x="262" y="896" class="lab">• REST: vùng cấm, cài đặt cảnh báo, lịch sử, ảnh chụp</text>
+<text x="262" y="922" class="s">Giao diện React (web/dist) được phục vụ luôn tại cổng này</text>
+<path d="M290 560 V820" class="a2"/><text x="298" y="600" class="lab">MJPEG</text>
+<path d="M690 760 V820" class="a4"/><text x="698" y="800" class="lab">sự kiện</text>
+
+<!-- outputs -->
+<rect x="1360" y="440" width="305" height="100" class="b alert"/>
+<text x="1376" y="468" class="t">Email cảnh báo</text>
+<text x="1376" y="492" class="lab">kèm ảnh chụp · giả lập hoặc</text>
+<text x="1376" y="514" class="lab">gửi thật qua SMTP (Gmail)</text>
+<path d="M935 655 V595 H1340 V490 H1360" class="a4"/>
+
+<rect x="1360" y="600" width="305" height="200" class="b central"/>
+<text x="1376" y="628" class="t">MÁY TRUNG TÂM</text>
+<text x="1376" y="652" class="lab">MQTT broker (Mosquitto) nhận từ</text>
+<text x="1376" y="672" class="lab">nhiều máy edge (nhiều khu vực)</text>
+<text x="1376" y="700" class="lab">→ central_receiver.py lưu ảnh</text>
+<text x="1376" y="720" class="lab">  &lt;site&gt;/&lt;camera&gt;/*.jpg + events.jsonl</text>
+<text x="1376" y="748" class="s">Chỉ nhận sự kiện + ảnh, không nhận video</text>
+<text x="1376" y="766" class="s">→ băng thông rất nhỏ</text>
+<text x="1376" y="784" class="s">Mất mạng: edge tự kết nối lại, gửi bù</text>
+<path d="M1295 735 H1360" class="a5"/><text x="1303" y="725" class="lab">MQTT</text>
+
+<rect x="1360" y="830" width="305" height="140" class="b out"/>
+<text x="1376" y="858" class="t">Dashboard (trình duyệt)</text>
+<text x="1376" y="882" class="lab">• Xem trực tiếp mọi camera</text>
+<text x="1376" y="904" class="lab">• Danh sách sự kiện + ảnh</text>
+<text x="1376" y="926" class="lab">• Vẽ vùng cấm, cài đặt cảnh báo</text>
+<text x="1376" y="948" class="lab">• Hiệu năng luồng nhận dạng</text>
+<path d="M1305 895 H1360" class="a"/>
+</svg></body></html>

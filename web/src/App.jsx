@@ -20,7 +20,11 @@ export default function App() {
   const { cameras, events, connected } = useLiveData()
 
   useEffect(() => {
-    api.system().then(setSystem).catch(() => {})
+    // thông tin hệ thống (luồng nhận dạng, MQTT) thay đổi theo thời gian nên làm mới mỗi 2 giây
+    const load = () => api.system().then(setSystem).catch(() => {})
+    load()
+    const timer = setInterval(load, 2000)
+    return () => clearInterval(timer)
   }, [])
 
   return (

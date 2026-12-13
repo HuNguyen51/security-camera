@@ -21,13 +21,15 @@ logger = logging.getLogger(__name__)
 
 class AlertService:
     def __init__(self, store: EventStore, settings: SettingsStore, notifier: EmailNotifier,
-                 bus: EventBus, default_recipient: str = "", email_min_interval: float = 60.0):
+                 bus: EventBus, default_recipient: str = "", email_min_interval: float = 60.0,
+                 mqtt=None):
         self.store = store
         self.settings = settings
         self.notifier = notifier
         self.bus = bus
         self.default_recipient = default_recipient
         self.email_min_interval = email_min_interval
+        self.mqtt = mqtt  # MqttPublisher hoặc None
         self._last_email_at: dict[str, float] = {}
         self._jobs: queue.Queue = queue.Queue(maxsize=200)
         self._worker = threading.Thread(target=self._run, name="alert-worker", daemon=True)
@@ -88,7 +90,14 @@ class AlertService:
             result = self.notifier.send(to, f"[CẢNH BÁO] Xâm nhập tại {camera_name}", body, [snapshot])
             if result in ("sent", "simulated"):
                 self._last_email_at[camera_id] = ts
-            self.bus.publish("intrusion_update", self.store.set_status(event["id"], result))
+            event = self.store.set_status(event["id"], result)
+            self.bus.publish("intrusion_update", event)
+
+        if self.mqtt is not None:
+            try:
+                self.mqtt.publish_event(event, snapshot)
+            except Exception:
+                logger.exception("Không gửi được sự kiện qua MQTT")
 
     def _decide(self, camera_id: str, ts: float) -> str:
         """Quyết định có gửi thông báo không. 'pending' = sẽ gửi."""
