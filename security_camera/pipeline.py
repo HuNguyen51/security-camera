@@ -5,9 +5,10 @@ Mỗi camera có 2 luồng nhẹ, nối với nhau bằng ô nhớ "khung hình 
     reader  -> raw frame (tốc độ camera, ví dụ 30 fps)
     render  -> vẽ kết quả nhận dạng mới nhất lên MỌI frame gốc rồi nén JPEG để gửi lên giao diện (MJPEG)
 
-Việc nặng (YOLO) KHÔNG nằm ở đây mà ở security_camera/inference.py: một vài luồng nhận dạng dùng chung
-lấy frame mới nhất của nhiều camera, chạy YOLO theo lô (batch) ở tần suất thấp (mặc định 5 fps/camera)
-rồi gọi `process()` của từng camera để theo dõi (DeepSORT), kiểm tra vùng cấm và báo động.
+Việc nặng KHÔNG nằm ở đây mà ở security_camera/inference.py: một vài luồng nhận dạng dùng chung lấy frame
+mới nhất của nhiều camera, chạy YOLO (phát hiện người) và MobileNetV2 (đặc trưng ngoại hình) theo lô ở tần suất
+thấp (mặc định 5 fps/camera), rồi gọi `process()` của từng camera để theo dõi (DeepSORT), kiểm tra vùng cấm
+và báo động.
 """
 from __future__ import annotations
 
@@ -111,9 +112,9 @@ class CameraPipeline:
         self.status, self.last_error = status, error
 
     # ---------- gọi từ luồng nhận dạng dùng chung ----------
-    def process(self, frame: np.ndarray, detections) -> None:
-        """Theo dõi + kiểm tra vùng cấm + báo động cho một frame đã được YOLO xử lý."""
-        tracks = self.tracker.update(detections, frame)
+    def process(self, frame: np.ndarray, detections, embeds) -> None:
+        """Theo dõi + kiểm tra vùng cấm + báo động cho một frame đã có kết quả YOLO và vector ngoại hình."""
+        tracks = self.tracker.update(detections, embeds, frame)
         now = time.time()
         res = self.monitor.update(tracks, now)
         for track in res.new_alerts:

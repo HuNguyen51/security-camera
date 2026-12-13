@@ -95,17 +95,18 @@ Số camera tuỳ ý: thêm một mục vào `configs/cameras.yaml`. File `confi
 ![Sơ đồ hệ thống](docs/so_do_he_thong.png)
 
 - **Mỗi camera chỉ có 2 luồng nhẹ:** luồng đọc (giải mã JPEG) và luồng hiển thị (vẽ kết quả, nén JPEG). Giữa các bước chỉ giữ **frame mới nhất**, không có hàng đợi tồn đọng, nên độ trễ không tăng dần.
-- **Việc nặng (YOLO) do 1 hoặc 2 luồng nhận dạng dùng chung cho TẤT CẢ camera** (`inference.workers`, mỗi luồng một model). Mỗi luồng gom frame mới nhất của các camera nó phụ trách thành một lô và gọi model **một lần cho cả lô**. Thêm camera chỉ làm lô lớn hơn, không tạo thêm model.
+- **Việc nặng do 1 hoặc 2 luồng nhận dạng dùng chung cho TẤT CẢ camera** (`inference.workers`). Mỗi luồng có đúng 2 model: **YOLO11** (phát hiện người) và **MobileNetV2** (đặc trưng ngoại hình cho DeepSORT). Mỗi vòng, luồng gom frame mới nhất của các camera thành một lô và gọi YOLO **một lần cho cả lô**, rồi cắt ảnh từng người ở mọi camera và gọi MobileNetV2 **một lần cho tất cả ảnh người**. Thêm camera chỉ làm lô lớn hơn, không tạo thêm model.
 - **Nhận dạng 5 lần/giây mỗi camera** (`inference.fps_per_camera`), đủ cho phát hiện xâm nhập. Video trên giao diện vẫn mượt theo fps gốc vì kết quả mới nhất được vẽ lên mọi frame.
-- DeepSORT chạy riêng cho từng camera (nhẹ), mỗi camera luôn do đúng một luồng nhận dạng phụ trách.
+- Mỗi camera có **tracker DeepSORT riêng** (chỉ giữ trạng thái: bộ lọc Kalman + danh sách ID, rất nhẹ), nhận vector ngoại hình từ model dùng chung. Kết quả được trả về đúng camera theo thứ tự trong lô; mỗi camera luôn do đúng một luồng nhận dạng phụ trách nên ID của các camera không bao giờ lẫn nhau.
 - Gửi email và MQTT ở luồng nền, không bao giờ làm khựng video. Mất tín hiệu camera thì tự kết nối lại sau 3 giây.
 
 Đo thử trên máy ảo 4 nhân CPU, không GPU, 4 camera giả lập 848×480, YOLO11n 640px:
 
-| `workers` | Thời gian 1 lô | Nhận dạng thực tế mỗi camera |
+| Phiên bản | `workers` | Nhận dạng thực tế mỗi camera |
 |---|---|---|
-| 1 (lô 4 frame) | ~280 ms | ~3.4 lần/giây |
-| 2 (mỗi luồng lô 2 frame) | ~105 ms | ~5 lần/giây (đạt mục tiêu) |
+| 2.1: mỗi tracker một MobileNetV2 riêng | 1 | ~3.4 lần/giây |
+| 2.1: mỗi tracker một MobileNetV2 riêng | 2 | ~5 lần/giây |
+| **2.2: MobileNetV2 dùng chung, chạy theo lô** | **1** | **~4.4 lần/giây** (YOLO lô 4 frame ~160–240 ms, MobileNetV2 ~35–50 ms) |
 
 Nếu FPS nhận dạng trên tab **Hệ thống** thấp hơn `fps_per_camera`, tăng `workers` lên 2 hoặc dùng `device: mps` (Mac Apple Silicon) / `cuda` (GPU NVIDIA).
 
@@ -120,7 +121,7 @@ Nếu FPS nhận dạng trên tab **Hệ thống** thấp hơn `fps_per_camera`,
 │   ├── intrusion.py            # logic xâm nhập: điểm chân, dwell, cooldown
 │   ├── zones.py                # vùng cấm
 │   ├── schedule.py             # khung giờ
-│   ├── vision/                 # detector (YOLO), tracker (DeepSORT)
+│   ├── vision/                 # detector (YOLO), embedder (MobileNetV2 dùng chung), tracker (DeepSORT)
 │   ├── stream/                 # đọc camera, ô nhớ frame mới nhất
 │   ├── alerts/                 # cài đặt, lịch sử SQLite, email, MQTT, event bus
 │   └── web/api.py              # REST API, MJPEG, Server-Sent Events

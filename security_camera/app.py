@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 class SecuritySystem:
-    def __init__(self, cfg: AppConfig, detector_factory=None, tracker_factory=None):
+    def __init__(self, cfg: AppConfig, detector_factory=None, tracker_factory=None, embedder_factory=None):
         self.cfg = cfg
         self.stopping = threading.Event()
         self.bus = EventBus()
@@ -42,19 +42,20 @@ class SecuritySystem:
         self.device = "n/a"
         detector_factory = detector_factory or self._default_detector
         tracker_factory = tracker_factory or self._default_tracker
+        embedder_factory = embedder_factory or self._default_embedder
 
-        # Camera: chỉ có phần nhẹ (đọc, vẽ, tracker). Số lượng camera tuỳ ý theo configs/cameras.yaml
+        # Camera: chỉ có phần nhẹ (đọc, vẽ, trạng thái tracker). Số lượng camera tuỳ ý theo configs/cameras.yaml
         self.pipelines: dict[str, CameraPipeline] = {
             cam.id: CameraPipeline(cam, tracker_factory(), self.alert_service, cfg.intrusion, cfg.stream)
             for cam in cfg.cameras
         }
 
-        # Nhận dạng: chỉ `workers` luồng (mỗi luồng 1 model YOLO) dùng chung cho tất cả camera
+        # Nhận dạng: chỉ `workers` luồng dùng chung cho tất cả camera, mỗi luồng 1 YOLO + 1 MobileNetV2
         inf = cfg.inference
         n_workers = max(1, min(inf.workers, len(self.pipelines) or 1))
         self._limit_torch_threads(n_workers)
         self.workers = build_workers(list(self.pipelines.values()), n_workers, detector_factory,
-                                     inf.fps_per_camera, inf.max_batch, self.stopping)
+                                     embedder_factory, inf.fps_per_camera, inf.max_batch, self.stopping)
 
     def _default_detector(self):
         from .vision.detector import YoloDetector
@@ -66,7 +67,13 @@ class SecuritySystem:
     def _default_tracker(self):
         from .vision.tracker import DeepSortTracker
 
-        return DeepSortTracker(self.cfg.tracker, use_gpu=False)
+        return DeepSortTracker(self.cfg.tracker)
+
+    def _default_embedder(self):
+        from .vision.detector import resolve_device
+        from .vision.embedder import AppearanceEmbedder
+
+        return AppearanceEmbedder(device=resolve_device(self.cfg.model.device))
 
     @staticmethod
     def _limit_torch_threads(n_workers: int) -> None:
@@ -117,7 +124,9 @@ class SecuritySystem:
                     "name": w.name,
                     "cameras": [c.cfg.id for c in w.cameras],
                     "batch_size": w.last_batch_size,
-                    "batch_ms": round(w.batch_ms, 1),
+                    "crops": w.last_crops,
+                    "detect_ms": round(w.detect_ms, 1),
+                    "embed_ms": round(w.embed_ms, 1),
                 }
                 for w in self.workers
             ],

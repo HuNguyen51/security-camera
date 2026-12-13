@@ -1,4 +1,9 @@
-"""Theo dõi đối tượng qua các frame bằng DeepSORT."""
+"""Theo dõi đối tượng qua các frame bằng DeepSORT.
+
+Mỗi camera một tracker (chỉ giữ trạng thái: bộ lọc Kalman + danh sách ID, rất nhẹ).
+Tracker KHÔNG có model ngoại hình riêng: vector ngoại hình được tính sẵn bởi AppearanceEmbedder dùng chung
+(security_camera/vision/embedder.py) rồi truyền vào qua tham số `embeds`.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,21 +22,22 @@ class TrackedObject:
 
 
 class DeepSortTracker:
-    def __init__(self, cfg: TrackerConfig, use_gpu: bool = False):
+    def __init__(self, cfg: TrackerConfig):
         from deep_sort_realtime.deepsort_tracker import DeepSort
 
         self._tracker = DeepSort(
             max_age=cfg.max_age,
             n_init=cfg.n_init,
-            embedder="mobilenet",
-            embedder_gpu=use_gpu,
+            embedder=None,  # không tạo MobileNetV2 riêng, dùng vector từ model dùng chung
         )
         self._last_conf: dict[str, float] = {}  # độ tin cậy gần nhất của mỗi ID (khi frame này không khớp)
 
-    def update(self, detections, frame: np.ndarray) -> list[TrackedObject]:
-        """Cập nhật tracker với detections của frame hiện tại. Trả về danh sách (không phải generator)."""
+    def update(self, detections, embeds, frame: np.ndarray) -> list[TrackedObject]:
+        """Cập nhật tracker với detections của frame hiện tại và vector ngoại hình tương ứng (cùng thứ tự)."""
+        if len(detections) != len(embeds):
+            raise ValueError("Số detection và số vector ngoại hình phải bằng nhau")
         raw = [(list(d.ltwh), d.confidence, d.class_id) for d in detections]
-        tracks = self._tracker.update_tracks(raw, frame=frame)
+        tracks = self._tracker.update_tracks(raw, embeds=list(embeds))
 
         h, w = frame.shape[:2]
         result = []

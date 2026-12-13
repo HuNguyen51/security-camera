@@ -23,7 +23,7 @@ svg text{fill:#e6e9ee;font-size:15px}
 <marker id="mp" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#a78bfa"/></marker>
 </defs>
 <text x="30" y="42" class="h">Luồng dữ liệu hình ảnh: từ camera đến cảnh báo và trung tâm</text>
-<text x="30" y="66" class="s">Mỗi camera có 2 luồng nhẹ (xanh lá). Việc nặng (YOLO) do 1–2 luồng dùng chung cho mọi camera (cam). Không lưu video, chỉ lưu ảnh chụp lúc xâm nhập.</text>
+<text x="30" y="66" class="s">Mỗi camera có 2 luồng nhẹ (xanh lá) và một tracker DeepSORT riêng. Việc nặng (YOLO + MobileNetV2) do 1–2 luồng dùng chung cho mọi camera (cam). Không lưu video, chỉ lưu ảnh chụp lúc xâm nhập.</text>
 
 <!-- vùng -->
 <rect x="20" y="90" width="190" height="560" class="zone"/><text x="40" y="115" class="zl">CAMERA</text>
@@ -50,17 +50,18 @@ svg text{fill:#e6e9ee;font-size:15px}
 <path d="M190 175 H245" class="a"/><path d="M190 265 H245" class="a"/><path d="M190 355 H245" class="a"/>
 
 <!-- inference -->
-<rect x="530" y="140" width="330" height="250" class="b heavy"/>
-<text x="547" y="168" class="t">② Luồng nhận dạng dùng chung</text>
-<text x="547" y="190" class="s">1 hoặc 2 luồng cho TẤT CẢ camera (workers)</text>
-<text x="547" y="216" class="lab">• 5 lần/giây mỗi camera, lấy frame mới nhất</text>
-<text x="547" y="238" class="lab">• Gom frame nhiều camera thành 1 lô (batch)</text>
-<text x="547" y="260" class="lab">• YOLO11n: 1 lần gọi model cho cả lô</text>
-<text x="547" y="282" class="lab">→ hộp người [x, y, w, h, độ tin cậy]</text>
-<text x="547" y="312" class="lab">• Mỗi camera: DeepSORT gán ID cho từng người</text>
-<text x="547" y="334" class="lab">• Lấy điểm chân → có nằm trong vùng cấm?</text>
-<text x="547" y="356" class="lab">  (toàn khung hình hoặc vùng tự vẽ)</text>
-<text x="547" y="378" class="lab">• Ở trong vùng ≥ 1s, mỗi ID chờ 30s mới báo lại</text>
+<rect x="530" y="140" width="350" height="250" class="b heavy"/>
+<text x="547" y="166" class="t">② Luồng nhận dạng dùng chung</text>
+<text x="547" y="186" class="s">1–2 luồng cho TẤT CẢ camera, mỗi luồng 2 model</text>
+<text x="547" y="210" class="lab">a. Mỗi camera 5 lần/giây, lấy frame mới nhất</text>
+<text x="547" y="232" class="lab">b. YOLO11n: 1 lần cho cả lô frame → hộp người</text>
+<text x="547" y="254" class="lab">c. Cắt ảnh từng người ở mọi camera trong lô</text>
+<text x="547" y="276" class="lab">d. MobileNetV2: 1 lần cho mọi ảnh người</text>
+<text x="547" y="294" class="lab">    → vector ngoại hình (1280 số / người)</text>
+<text x="547" y="318" class="lab">e. Chia kết quả về đúng camera (theo thứ tự):</text>
+<text x="547" y="338" class="lab">    DeepSORT RIÊNG từng camera gán ID</text>
+<text x="547" y="358" class="lab">    điểm chân trong vùng cấm ≥ 1s → báo,</text>
+<text x="547" y="376" class="lab">    mỗi ID chờ 30s mới báo lại</text>
 <path d="M475 250 H530" class="a3"/><text x="478" y="240" class="lab">5 fps</text>
 
 <!-- kết quả mới nhất -->
@@ -68,7 +69,7 @@ svg text{fill:#e6e9ee;font-size:15px}
 <text x="926" y="188" class="t" style="font-size:14px">Ô "kết quả mới nhất"</text>
 <text x="926" y="210" class="s">ID, hộp, ai đang ở</text>
 <text x="926" y="228" class="s">trong vùng cấm</text>
-<path d="M860 205 H910" class="a3"/>
+<path d="M880 205 H910" class="a3"/>
 
 <!-- render -->
 <rect x="245" y="440" width="560" height="120" class="b light"/>
@@ -102,7 +103,7 @@ svg text{fill:#e6e9ee;font-size:15px}
 <text x="1084" y="702" class="s">JSON sự kiện + ảnh JPEG</text>
 <text x="1084" y="722" class="s">(base64), topic:</text>
 <text x="1084" y="742" class="s">security/&lt;site&gt;/&lt;cam&gt;/event</text>
-<path d="M840 390 V610" class="a4"/><text x="848" y="585" class="lab">có xâm nhập</text>
+<path d="M850 390 V610" class="a4"/><text x="858" y="585" class="lab">có xâm nhập</text>
 
 <!-- web server -->
 <rect x="245" y="820" width="1060" height="150" class="b out" style="fill:#101b27"/>

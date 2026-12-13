@@ -46,8 +46,10 @@ export default function SystemPanel({ cameras, system }) {
               <tr>
                 <th>Luồng</th>
                 <th>Camera phụ trách</th>
-                <th>Số frame lô gần nhất</th>
-                <th>Thời gian chạy model</th>
+                <th>Frame trong lô</th>
+                <th>Ảnh người cắt ra</th>
+                <th>YOLO</th>
+                <th>MobileNetV2</th>
               </tr>
             </thead>
             <tbody>
@@ -56,15 +58,19 @@ export default function SystemPanel({ cameras, system }) {
                   <td>{w.name}</td>
                   <td>{w.cameras.join(', ')}</td>
                   <td>{w.batch_size}</td>
-                  <td>{w.batch_ms} ms</td>
+                  <td>{w.crops}</td>
+                  <td>{w.detect_ms} ms</td>
+                  <td>{w.embed_ms} ms</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         <p className="muted small">
-          Tất cả camera dùng chung các luồng này (mỗi luồng một model YOLO). Frame của nhiều camera được gom thành một
-          lô và nhận dạng trong một lần gọi model. Đổi số luồng và tần suất trong <code>configs/app.yaml</code>.
+          Tất cả camera dùng chung các luồng này. Mỗi luồng có một YOLO (phát hiện người) và một MobileNetV2 (đặc
+          trưng ngoại hình cho DeepSORT). Frame của nhiều camera được gom thành một lô cho YOLO, rồi ảnh người cắt từ
+          mọi camera được gom thành một lô cho MobileNetV2. Đổi số luồng và tần suất trong{' '}
+          <code>configs/app.yaml</code>.
         </p>
 
         <h2 style={{ marginTop: 20 }}>Hiệu năng từng camera</h2>
